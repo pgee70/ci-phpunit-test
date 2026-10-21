@@ -22,7 +22,9 @@
   },
   "require": {
     "php": ">=8.4",
-    "nikic/php-parser": "^5.1.0"
+    "nikic/php-parser": "^5.1.0",
+    "ext-posix": "*",
+    "ext-sodium": "*"
   },
   "extra": {
     "branch-alias": {
