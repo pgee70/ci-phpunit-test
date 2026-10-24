@@ -8,43 +8,8 @@
  * @link       https://github.com/kenjis/ci-phpunit-test
  */
 
-use Kenjis\MonkeyPatch\PhpParserVersion;
-
-require __DIR__ . '/PhpParserVersion.php';
-
-$phpParserVersion = new PhpParserVersion();
-
-// If you use Composer
-if ($phpParserVersion->isComposerInstalled()) {
-	if ($phpParserVersion->isGreaterThanOrEqualTo('4.6')) {
-		// PHP-Parser 4.6 -
-		require __DIR__ . '/4.x/MonkeyPatchManager.php';
-	}
-	elseif ($phpParserVersion->isGreaterThanOrEqualTo('4.0')) {
-		// PHP-Parser 4.0 - 4.5
-		require __DIR__ . '/4.5/MonkeyPatchManager.php';
-	}
-	elseif ($phpParserVersion->isGreaterThanOrEqualTo('3.0')) {
-		// PHP-Parser 3.x
-		require __DIR__ . '/3.x/MonkeyPatchManager.php';
-	}
-	else {
-		// PHP-Parser 2.x
-		require __DIR__ . '/2.x/MonkeyPatchManager.php';
-	}
-}
-// If you don't use Composer
-else {
-	if (version_compare(PHP_VERSION, '5.5.0', '>=')) {
-		// Use PHP-Parser 3.x
-		require __DIR__ . '/third_party/PHP-Parser-3.1.5/lib/bootstrap.php';
-		require __DIR__ . '/3.x/MonkeyPatchManager.php';
-	} else {
-		// Use PHP-Parser 2.x
-		require __DIR__ . '/third_party/PHP-Parser-2.1.1/lib/bootstrap.php';
-		require __DIR__ . '/2.x/MonkeyPatchManager.php';
-	}
-}
+// PHP-Parser (nikic/php-parser ^5.1) comes from Composer
+require __DIR__ . '/4.x/MonkeyPatchManager.php';
 
 require __DIR__ . '/IncludeStream.php';
 require __DIR__ . '/PathChecker.php';

@@ -69,9 +69,9 @@ function reset_instance()
 		}
 	}
 
-	$UNI =& load_class('URI', 'core', $CFG);
+	$UNI =& load_class('Utf8', 'core', $CFG->item('charset'));
 	CIPHPUnitTestSuperGlobal::set_Global('UNI', $UNI);
-	$URI =& load_class('Utf8', 'core');
+	$URI =& load_class('URI', 'core', $CFG);
 	CIPHPUnitTestSuperGlobal::set_Global('URI', $URI);
 	$RTR =& load_class('Router', 'core');
 	CIPHPUnitTestSuperGlobal::set_Global('RTR', $RTR);
