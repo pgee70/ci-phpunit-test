@@ -1,23 +1,83 @@
-# Fork updates
-this is an updated fork for kenjis/ci-phpunit-test that has 
-support for the pocketarc/codeigniter codeigniter 3 package.
+# ci-phpunit-test for pocketarc/codeigniter on PHP 8.4
 
-# ci-phpunit-test for CodeIgniter 3.x
+This is a fork of [kenjis/ci-phpunit-test](https://github.com/kenjis/ci-phpunit-test) 3.x, published on
+Packagist as **`pgee70/ci-phpunit-test`**. Upstream's last release targets the original
+[bcit-ci/CodeIgniter](https://github.com/bcit-ci/CodeIgniter) 3.1.13, PHP 7.3 - 8.2 and PHP-Parser 4. It doesn't
+work with the maintained CodeIgniter 3 fork,
+[pocketarc/codeigniter](https://github.com/pocketarc/codeigniter) (3.4.x), with PHP 8.4, or with PHP-Parser 5.
+This fork keeps upstream's API and documentation, and changes only what those three need.
 
-[![Latest Stable Version](https://poser.pugx.org/kenjis/ci-phpunit-test/v/stable)](https://packagist.org/packages/kenjis/ci-phpunit-test) [![Total Downloads](https://poser.pugx.org/kenjis/ci-phpunit-test/downloads)](https://packagist.org/packages/kenjis/ci-phpunit-test) [![Latest Unstable Version](https://poser.pugx.org/kenjis/ci-phpunit-test/v/unstable)](https://packagist.org/packages/kenjis/ci-phpunit-test) [![License](https://poser.pugx.org/kenjis/ci-phpunit-test/license)](https://packagist.org/packages/kenjis/ci-phpunit-test)
+## What is different from upstream
 
-[![Scrutinizer Code Quality](https://scrutinizer-ci.com/g/kenjis/ci-phpunit-test/badges/quality-score.png?b=3.x)](https://scrutinizer-ci.com/g/kenjis/ci-phpunit-test/?branch=3.x)
-[![Coverage Status](https://coveralls.io/repos/kenjis/ci-phpunit-test/badge.svg?branch=3.x)](https://coveralls.io/r/kenjis/ci-phpunit-test?branch=3.x)
-[![Build Status](https://travis-ci.com/kenjis/ci-phpunit-test.svg?branch=3.x)](https://travis-ci.com/kenjis/ci-phpunit-test)
+### pocketarc/codeigniter's bootstrap
 
----
+pocketarc/codeigniter passes the core classes their dependencies through their constructors. For example,
+`CI_Hooks` and `CI_URI` take the `CI_Config` object, `CI_Utf8` the charset, `CI_Security` the charset and
+`CI_Input` the `CI_Security` object. They no longer reach for globals.
+
+ci-phpunit-test boots CodeIgniter with its own copy of `system/core/CodeIgniter.php`
+(`_ci_phpunit_test/replacing/core/CodeIgniter.php`), and rebuilds the core objects in `reset_instance()`
+(`_ci_phpunit_test/functions.php`). Both now:
+
+- load `Config` first;
+- pass each class the constructor argument pocketarc expects;
+- set `CI_VERSION` to `3.4.2`.
+
+With upstream's files, those classes are built without their arguments, and the bootstrap stops with an
+`ArgumentCountError`.
+
+### PHP 8.4
+
+- PHP 8.4 deprecates implicitly nullable parameters (`array $x = null`). Every such parameter now has an explicit
+  `?` type, for example in `CIPHPUnitTest::init()`, `CIPHPUnitTestAutoloader::__construct()` and
+  `MonkeyPatch::verifyInvoked*()`. Without that, every test run prints deprecation notices.
+- `composer.json` requires `php >= 8.4`, `ext-posix` and `ext-sodium`.
+
+### PHP-Parser 5 for Monkey Patching
+
+Monkey Patching parses each included source file with [nikic/php-parser](https://github.com/nikic/PHP-Parser)
+and rewrites it: `exit()`, patched functions, patched methods and patched constants. PHP-Parser 5 dropped the
+API upstream used (`ParserFactory::create()` with `PREFER_PHP5`/`PREFER_PHP7`, and the `Lexer` options), so:
+
+- The patchers create their parser with `ParserFactory::createForHostVersion()`, so source files are parsed with
+  the grammar of the PHP version running the tests. The method-patch proxy uses
+  `createForNewestSupportedVersion()`.
+- PHP-Parser 5's lexer takes no options and always records token positions, so the `Lexer` with
+  `usedAttributes => [startTokenPos, endTokenPos]` is gone.
+- As upstream does, a patched file is regenerated with `PrettyPrinter\Standard`. Its line numbers therefore differ
+  from the source file, which affects stack traces, Xdebug breakpoints and code coverage of patched files. Turn
+  Monkey Patching off for coverage runs.
+- The `php_parser` setting of `MonkeyPatchManager::init()` is **ignored** now. The sample `Bootstrap.php` and
+  `docs/HowToWriteTests.md` still show it, and leaving it in does no harm.
+- Only the PHP-Parser 4.6+ patcher (`patcher/4.x`) is kept, and it works with PHP-Parser 5. The patchers for
+  PHP-Parser 2.x, 3.x and 4.0 - 4.5 have been removed. So have the copies of PHP-Parser 2.1.1 and 3.1.5 bundled
+  for installs without Composer. PHP-Parser now has to come from Composer (`nikic/php-parser ^5.1`, a
+  requirement of this package).
+
+### Smaller changes
+
+- `CI_Loader::model()` in tests: if the CodeIgniter instance already has a property with the model's name, for
+  example because the model is already loaded, it logs a debug message and returns the loader. Upstream threw
+  `RuntimeException`.
+- `CIPHPUnitTestLogger` adds `getLogs()` and `didLogsContain($level, $message)`, which matches part of a message.
+  Upstream's `didLog()` needs the whole message.
+- `reset_instance()` stores the `Utf8` object in the `UNI` global and `URI` in the `URI` global, as CodeIgniter
+  does.
+
+### Not updated
+
+- `.github/workflows/phpunit.yml` is upstream's. It runs against
+  [kenjis/ci-app-for-ci-phpunit-test](https://github.com/kenjis/ci-app-for-ci-phpunit-test) on PHP 7.3 - 8.2 and
+  doesn't test this fork.
+- `docs/` and `_ci_phpunit_test/ChangeLog.md` are upstream's. The API they describe still holds; their version
+  and install notes don't.
 
 > [!WARNING]
-> [Upgrading to CodeIgniter4 is strongly recommended](https://github.com/kenjis/ci-phpunit-test/issues/409).
+> Upstream recommends [upgrading to CodeIgniter4](https://github.com/kenjis/ci-phpunit-test/issues/409).
 
 ---
 
-An easier way to use PHPUnit with [CodeIgniter](https://github.com/bcit-ci/CodeIgniter) 3.x.
+An easier way to use PHPUnit with [CodeIgniter](https://github.com/pocketarc/codeigniter) 3.x.
 
 * You don't have to modify CodeIgniter core files at all.
 * You can write controller tests easily.
@@ -28,12 +88,12 @@ An easier way to use PHPUnit with [CodeIgniter](https://github.com/bcit-ci/CodeI
 
 ## Requirements
 
-* PHP 7.3 or later
-  * If you use Monkey Patching, you must use PHP-Parser 4.2 or later as a Composer dependency.
-* CodeIgniter 3.x
-  * If you want to upgrade to CodeIgniter4, see [#361](https://github.com/kenjis/ci-phpunit-test/issues/361).
-* PHPUnit 9.3 or later
-  * If you want to use PHPUnit 9.2 or earlier, please use ci-phpunit-test [2.x](https://github.com/kenjis/ci-phpunit-test/tree/2.x).
+* PHP 8.4 or later, with the `posix` and `sodium` extensions
+* [pocketarc/codeigniter](https://github.com/pocketarc/codeigniter) 3.4.x
+  * For the original bcit-ci CodeIgniter 3.1.x on older PHP, use upstream
+    [kenjis/ci-phpunit-test](https://github.com/kenjis/ci-phpunit-test).
+* [nikic/php-parser](https://github.com/nikic/PHP-Parser) 5.1 or later, installed by Composer as a dependency
+* PHPUnit 10.5. Upstream supports 9.3 or later; this fork is used with 10.5.
 
 ## Optional
 
@@ -42,7 +102,8 @@ An easier way to use PHPUnit with [CodeIgniter](https://github.com/bcit-ci/CodeI
 
 ## Change Log
 
-See [Change Log](https://github.com/kenjis/ci-phpunit-test/blob/3.x/application/tests/_ci_phpunit_test/ChangeLog.md).
+Upstream's [Change Log](application/tests/_ci_phpunit_test/ChangeLog.md) goes up to its last release. For the
+fork's changes, see [What is different from upstream](#what-is-different-from-upstream) and `git log`.
 
 ## Folder Structure
 
@@ -65,24 +126,19 @@ codeigniter/
 
 ## Installation
 
-### Manual Installation
-
-1. Download latest `ci-phpunit-test` from <https://github.com/kenjis/ci-phpunit-test/releases>.
-2. Unzip and copy `application/tests` folder into your `application` folder in CodeIgniter project.
-
-That's it.
+Install with Composer: Monkey Patching needs PHP-Parser 5 from Composer.
 
 ### Composer Installation
 
 ~~~sh-session
 $ cd /path/to/codeigniter/
-$ composer require kenjis/ci-phpunit-test:^3.0 --dev
+$ composer require pgee70/ci-phpunit-test:dev-main --dev
 ~~~
 
 And run `install.php`:
 
 ~~~sh-session
-$ php vendor/kenjis/ci-phpunit-test/install.php --from-composer
+$ php vendor/pgee70/ci-phpunit-test/install.php --from-composer
 ~~~
 
 * The above command always overwrites existing files.
@@ -90,32 +146,31 @@ $ php vendor/kenjis/ci-phpunit-test/install.php --from-composer
 * You can specify your `application` and `public` folder with option arguments, if you use custom folder paths.
 
 ~~~sh-session
-$ php vendor/kenjis/ci-phpunit-test/install.php -a <application_dir> -p <public_dir> -t <unittest_dir>
+$ php vendor/pgee70/ci-phpunit-test/install.php -a <application_dir> -p <public_dir> -t <unittest_dir>
 ~~~
 
 So the default would be:
 ~~~sh-session
-$ php vendor/kenjis/ci-phpunit-test/install.php -a application -p public -t application/tests
+$ php vendor/pgee70/ci-phpunit-test/install.php -a application -p public -t application/tests
 ~~~
 
-* But some paths may be not correct, in that case, please fix them in [tests/Bootstrap.php](https://github.com/kenjis/ci-phpunit-test/blob/3.x/application/tests/Bootstrap.php#L98).
+* But some paths may be not correct, in that case, please fix them in [tests/Bootstrap.php](application/tests/Bootstrap.php).
 
 ## Upgrading
 
-### Manual Upgrading
-
-1. Download latest `ci-phpunit-test` from <https://github.com/kenjis/ci-phpunit-test/releases>.
-2. Unzip and replace `application/tests/_ci_phpunit_test` folder.
-3. Read [Change Log](https://github.com/kenjis/ci-phpunit-test/blob/3.x/application/tests/_ci_phpunit_test/ChangeLog.md).
-
-### Composer Upgrading
-
 ~~~sh-session
 $ cd /path/to/codeigniter/
-$ composer update kenjis/ci-phpunit-test
+$ composer update pgee70/ci-phpunit-test
 ~~~
 
-Read [Change Log](https://github.com/kenjis/ci-phpunit-test/blob/3.x/application/tests/_ci_phpunit_test/ChangeLog.md).
+Read [What is different from upstream](#what-is-different-from-upstream).
+
+### Coming from kenjis/ci-phpunit-test
+
+1. `composer remove kenjis/ci-phpunit-test`, then `composer require pgee70/ci-phpunit-test:dev-main --dev`.
+2. In `application/tests/Bootstrap.php`, change the `vendor/kenjis/ci-phpunit-test` path in `CI_PHPUNIT_TESTPATH` to
+   `vendor/pgee70/ci-phpunit-test` (see below).
+3. Remove the `php_parser` setting from `MonkeyPatchManager::init()`. It is ignored, so this step is optional.
 
 #### If you want to remove application/test/_ci_phpunit_test/
 
@@ -132,7 +187,7 @@ an `application/test/_ci_phpunit_test` directory and now want to directly use
     ```php
     define('CI_PHPUNIT_TESTPATH', implode(
         DIRECTORY_SEPARATOR,
-        [dirname(APPPATH), 'vendor', 'kenjis', 'ci-phpunit-test', 'application', 'tests', '_ci_phpunit_test']
+        [dirname(APPPATH), 'vendor', 'pgee70', 'ci-phpunit-test', 'application', 'tests', '_ci_phpunit_test']
     ).DIRECTORY_SEPARATOR);
     ```
     And replace any references to `__DIR__ . '/_ci_phpunit_test/` or `TESTPATH . '_ci_phpunit_test` with
@@ -231,15 +286,15 @@ class Welcome_test extends TestCase
 }
 ~~~
 
-See [How to Write Tests](https://github.com/kenjis/ci-phpunit-test/blob/3.x/docs/HowToWriteTests.md) for details.
+See [How to Write Tests](docs/HowToWriteTests.md) for details.
 
 ## Function/Class Reference
 
-See [Function and Class Reference](https://github.com/kenjis/ci-phpunit-test/blob/3.x/docs/FunctionAndClassReference.md).
+See [Function and Class Reference](docs/FunctionAndClassReference.md).
 
 ## Tips
 
-See [Tips](https://github.com/kenjis/ci-phpunit-test/blob/3.x/docs/Tips.md).
+See [Tips](docs/Tips.md).
 
 ## Stand-alone Packages
 
